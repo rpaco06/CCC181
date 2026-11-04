@@ -9,6 +9,7 @@ from sqlalchemy import (
     Index,
     String,
     false,
+    true,
     func,
     text,
 )
@@ -42,7 +43,7 @@ class Service(db.Model):
     name: Mapped[str] = mapped_column(String(60), unique=True)
     rack: Mapped[str] = mapped_column(String(30))
     avg_minutes: Mapped[int] = mapped_column()
-
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
     tickets: Mapped[list["Ticket"]] = relationship(back_populates="service")
 
     __table_args__ = (
