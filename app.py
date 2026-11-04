@@ -214,6 +214,15 @@ def staff_action(ticket_id, action):
     return redirect(url_for("staff_dashboard", service_id=request.form.get("service_id", type=int)))
 
 
+@app.post("/staff/tickets/<int:ticket_id>/delete")
+def delete_ticket(ticket_id):
+    t = db.get_or_404(Ticket, ticket_id)
+    db.session.delete(t)  # hard delete: the row is gone for good
+    db.session.commit()
+    flash(f"Ticket #{ticket_id} was deleted.", "warning")
+    return redirect(url_for("staff_dashboard", service_id=request.form.get("service_id", type=int)))
+
+
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)

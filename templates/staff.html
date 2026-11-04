@@ -86,6 +86,12 @@
               {% else %}
                 <span class="text-body-secondary">Not called yet</span>
               {% endif %}
+              <form method="post" action="{{ url_for('delete_ticket', ticket_id=t.id) }}"
+                    data-confirm="Delete ticket {{ t.id }}? This cannot be undone." class="mt-2">
+                {{ keep_filter() }}
+                <button type="submit" class="btn btn-outline-danger btn-sm"
+                        aria-label="Delete ticket {{ t.id }}">Delete</button>
+              </form>
             </td>
           </tr>
         {% endfor %}
