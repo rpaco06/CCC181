@@ -27,6 +27,8 @@
             <span id="status-badge" class="badge text-bg-success fs-6">Called</span>
           {% elif ticket.status == "served" %}
             <span id="status-badge" class="badge text-bg-secondary fs-6">Served</span>
+          {% elif ticket.status == "left" %}
+            <span id="status-badge" class="badge text-bg-secondary fs-6">Left</span>
           {% else %}
             <span id="status-badge" class="badge text-bg-danger fs-6">No-show</span>
           {% endif %}
@@ -41,6 +43,8 @@
             It's your turn. Go to the counter.
           {% elif ticket.status == "served" %}
             Your gear was issued. Enjoy your game!
+          {% elif ticket.status == "left" %}
+            You left the queue. Join again when you are ready.
           {% else %}
             This ticket is closed. Join the queue again to borrow gear.
           {% endif %}
@@ -85,6 +89,7 @@
     "called": ["Called", "badge text-bg-success fs-6"],
     "served": ["Served", "badge text-bg-secondary fs-6"],
     "no-show": ["No-show", "badge text-bg-danger fs-6"],
+    "left": ["Left", "badge text-bg-secondary fs-6"],
   };
 
   // The sentence under the status, same wording as the server.
@@ -96,6 +101,7 @@
     }
     if (status === "called") return "It's your turn. Go to the counter.";
     if (status === "served") return "Your gear was issued. Enjoy your game!";
+    if (status === "left") return "You left the queue. Join again when you are ready.";
     return "This ticket is closed. Join the queue again to borrow gear.";
   }
 
@@ -112,7 +118,7 @@
 
       // Only a waiting borrower can leave, and a finished ticket needs no more checks.
       if (data.status !== "waiting" && leaveForm) leaveForm.remove();
-      if (data.status === "served" || data.status === "no-show") clearInterval(timer);
+      if (["served", "no-show", "left"].includes(data.status)) clearInterval(timer);
     } catch (err) {
       console.warn("Could not refresh status", err);
     }

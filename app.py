@@ -176,15 +176,18 @@ def staff_dashboard():
 def staff_call_next():
     # Staff actions change data, so they use POST and never a plain link.
     service_id = request.form.get("service_id", type=int)
-    waiting = [t for t in TICKETS
-               if t["status"] == "waiting"
-               and (not service_id or t["service_id"] == service_id)]
-    if waiting:
-        nxt = min(waiting, key=lambda t: t["number"])
-        nxt["status"] = "called"
-        flash(f"Ticket #{nxt['number']} ({nxt['name']}) called.", "info")
-    else:
+    stmt = (db.select(Ticket).filter_by(status="waiting")
+            .order_by(Ticket.created_at, Ticket.id).limit(1))
+    if service_id:
+        stmt = stmt.where(Ticket.service_id == service_id)
+    nxt = db.session.scalar(stmt)
+    if nxt is None:
         flash("No one is waiting.", "warning")
+    else:
+        nxt.status = "called"
+        nxt.called_at = func.now()  # the database fills in the time
+        db.session.commit()
+        flash(f"Ticket #{nxt.id} ({nxt.user.name}) called.", "info")
     return redirect(url_for("staff_dashboard", service_id=service_id))
 
 
@@ -197,15 +200,16 @@ STAFF_ACTIONS = {
 
 @app.post("/staff/tickets/<int:ticket_id>/<action>")
 def staff_action(ticket_id, action):
-    t = get_ticket(ticket_id)
     rule = STAFF_ACTIONS.get(action)
-    if t is None or rule is None:
+    if rule is None:
         abort(404)
+    t = db.get_or_404(Ticket, ticket_id)
     required, new_status, words = rule
-    if t["status"] != required:
+    if t.status != required:
         flash(f"Ticket #{ticket_id} must be called first.", "warning")
     else:
-        t["status"] = new_status
+        t.status = new_status
+        db.session.commit()
         flash(f"Ticket #{ticket_id} marked {words}.", "info")
     return redirect(url_for("staff_dashboard", service_id=request.form.get("service_id", type=int)))
 
@@ -225,13 +229,12 @@ def ticket_status(ticket_id):
 
 @app.post("/queue/<int:ticket_id>/leave")
 def leave_queue(ticket_id):
-    t = get_ticket(ticket_id)
-    if t is None:
-        abort(404)
-    if t["status"] != "waiting":
+    t = db.get_or_404(Ticket, ticket_id)
+    if t.status != "waiting":
         flash("This ticket can no longer be cancelled.", "warning")
         return redirect(url_for("ticket", ticket_id=ticket_id))
-    t["status"] = "no-show"
+    t.status = "left"  # soft delete: the row stays for reports
+    db.session.commit()
     flash(f"You left the queue. Ticket #{ticket_id} was cancelled.", "info")
     return redirect(url_for("index"))
 
