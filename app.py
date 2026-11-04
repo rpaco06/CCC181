@@ -23,6 +23,35 @@ app.config["SQLALCHEMY_ECHO"] = os.environ.get("SQLALCHEMY_ECHO") == "1"
 
 db.init_app(app)
 migrate = Migrate(app, db)
+
+@app.cli.command("seed")
+def seed():
+    """Add the starting data if it is not there yet. Safe to run more than once."""
+    # ESTIMATED sample values: not measured at the counter yet. Replace them once timed.
+    starting_services = [
+        ("Basketball", "Rack A", 2),
+        ("Volleyball", "Rack B", 2),
+        ("Badminton", "Rack C", 3),
+        ("Table tennis", "Rack D", 3),
+    ]
+    starting_collaterals = ["Student ID Card", "Other ID", "Cash deposit"]
+
+    added_services = 0
+    for name, rack, minutes in starting_services:
+        exists = db.session.scalar(db.select(Service).filter_by(name=name))
+        if exists is None:
+            db.session.add(Service(name=name, rack=rack, avg_minutes=minutes))
+            added_services += 1
+
+    added_collaterals = 0
+    for name in starting_collaterals:
+        exists = db.session.scalar(db.select(CollateralType).filter_by(name=name))
+        if exists is None:
+            db.session.add(CollateralType(name=name))
+            added_collaterals += 1
+
+    db.session.commit()
+    print(f"Added {added_services} services and {added_collaterals} collateral types.")
 # Gear categories and where each one is stored (FR-03: storage rack locations).
 
 SERVICES = [
