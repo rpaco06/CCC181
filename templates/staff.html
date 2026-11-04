@@ -6,8 +6,13 @@
 {% endmacro %}
 
 {% block content %}
-<h1 class="vq-title">Active borrowers queue</h1>
-<p class="vq-sub">Call the next borrower and mark gear issued.</p>
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2">
+  <div>
+    <h1 class="vq-title mb-1">Active borrowers queue</h1>
+    <p class="vq-sub mb-0">Call the next borrower and mark gear issued.</p>
+  </div>
+  <a href="{{ url_for('services_list') }}" class="btn btn-outline-dark">Manage gear</a>
+</div>
 <hr class="vq-rule">
 
 <div class="vq-card mb-4">
@@ -47,6 +52,7 @@
           <th scope="col">Gear (rack)</th>
           <th scope="col">Collateral</th>
           <th scope="col">PE class</th>
+          <th scope="col">Joined</th>
           <th scope="col">Status</th>
           <th scope="col">Actions</th>
         </tr>
@@ -54,15 +60,16 @@
       <tbody>
         {% for t in queue %}
           <tr class="{% if t.pe_class %}vq-pe{% endif %}">
-            <th scope="row">{{ t.number }}</th>
-            <td>{{ t.name }}</td>
-            <td class="font-monospace">{{ t.student_id }}</td>
-            <td>{{ by_id[t.service_id].name }}<br><span class="vq-rack">{{ by_id[t.service_id].rack }}</span></td>
-            <td>{{ t.collateral }}</td>
+            <th scope="row">{{ t.id }}</th>
+            <td>{{ t.user.name }}</td>
+            <td class="font-monospace">{{ t.user.student_id }}</td>
+            <td>{{ t.service.name }}<br><span class="vq-rack">{{ t.service.rack }}</span></td>
+            <td>{{ t.collateral_type.name }}</td>
             <td>
               {% if t.pe_class %}<span class="badge text-bg-dark">PE class</span>
               {% else %}<span class="text-body-secondary">No</span>{% endif %}
             </td>
+            <td>{{ t.created_at|local }}</td>
             <td>
               {% if t.status == "called" %}<span class="badge text-bg-success">Called</span>
               {% else %}<span class="badge text-bg-light border border-dark">Waiting</span>{% endif %}
@@ -70,20 +77,26 @@
             <td>
               {% if t.status == "called" %}
                 <div class="d-flex gap-2">
-                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.number, action='serve') }}">
+                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.id, action='serve') }}">
                     {{ keep_filter() }}
                     <button type="submit" class="btn btn-dark btn-sm"
-                            aria-label="Mark ticket {{ t.number }} as issued">Issued</button>
+                            aria-label="Mark ticket {{ t.id }} as issued">Issued</button>
                   </form>
-                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.number, action='no-show') }}">
+                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.id, action='no-show') }}">
                     {{ keep_filter() }}
                     <button type="submit" class="btn btn-outline-dark btn-sm"
-                            aria-label="Mark ticket {{ t.number }} as no-show">No-show</button>
+                            aria-label="Mark ticket {{ t.id }} as no-show">No-show</button>
                   </form>
                 </div>
               {% else %}
                 <span class="text-body-secondary">Not called yet</span>
               {% endif %}
+              <form method="post" action="{{ url_for('delete_ticket', ticket_id=t.id) }}"
+                    data-confirm="Delete ticket {{ t.id }}? This cannot be undone." class="mt-2">
+                {{ keep_filter() }}
+                <button type="submit" class="btn btn-outline-danger btn-sm"
+                        aria-label="Delete ticket {{ t.id }}">Delete</button>
+              </form>
             </td>
           </tr>
         {% endfor %}

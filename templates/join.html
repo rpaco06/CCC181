@@ -16,7 +16,7 @@
             <label for="name" class="form-label">Full name</label>
             <span class="vq-tag">Required</span>
           </div>
-          <input id="name" name="name" type="text" autocomplete="name" required
+          <input id="name" name="name" type="text" autocomplete="name" required maxlength="100"
                  placeholder="e.g. Rieck Paco"
                  class="form-control {% if errors and errors.name %}is-invalid{% endif %}"
                  value="{{ form.get('name', '') }}"
@@ -32,7 +32,7 @@
             <span class="vq-tag">Required</span>
           </div>
           <input id="student_id" name="student_id" type="text"
-                 autocomplete="off" required maxlength="9" placeholder="YYYY-XXXX"
+                 autocomplete="off" required maxlength="9" pattern="\d{4}-\d{4}" placeholder="YYYY-XXXX"
                  class="form-control {% if errors and errors.student_id %}is-invalid{% endif %}"
                  value="{{ form.get('student_id', '') }}"
                  aria-describedby="student_id-hint{% if errors and errors.student_id %} student_id-error{% endif %}">

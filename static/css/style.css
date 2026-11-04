@@ -293,3 +293,7 @@ select:focus-visible,
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
+.btn-outline-danger { --bs-btn-color: var(--red); --bs-btn-border-color: var(--red);
+  --bs-btn-hover-bg: var(--red); --bs-btn-hover-border-color: var(--red);
+  --bs-btn-active-bg: var(--red); --bs-btn-active-border-color: var(--red); }

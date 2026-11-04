@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Ticket #{{ ticket.number }} · VarsityQ{% endblock %}
+{% block title %}Ticket #{{ ticket.id }} · VarsityQ{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -10,7 +10,7 @@
       <div class="vq-stub mb-3">
         <div class="vq-stub-top">
           <div class="vq-stub-label">Your number</div>
-          <div class="vq-number">#{{ ticket.number }}</div>
+          <div class="vq-number">#{{ ticket.id }}</div>
         </div>
         <div class="vq-stub-bottom">
           <span class="vq-stub-gear">{{ service.name }}</span>
@@ -27,6 +27,8 @@
             <span id="status-badge" class="badge text-bg-success fs-6">Called</span>
           {% elif ticket.status == "served" %}
             <span id="status-badge" class="badge text-bg-secondary fs-6">Served</span>
+          {% elif ticket.status == "left" %}
+            <span id="status-badge" class="badge text-bg-secondary fs-6">Left</span>
           {% else %}
             <span id="status-badge" class="badge text-bg-danger fs-6">No-show</span>
           {% endif %}
@@ -41,6 +43,8 @@
             It's your turn. Go to the counter.
           {% elif ticket.status == "served" %}
             Your gear was issued. Enjoy your game!
+          {% elif ticket.status == "left" %}
+            You left the queue. Join again when you are ready.
           {% else %}
             This ticket is closed. Join the queue again to borrow gear.
           {% endif %}
@@ -52,14 +56,16 @@
         <dt class="col-6">Gear</dt>
         <dd class="col-6">{{ service.name }}: pick up at {{ service.rack }}</dd>
         <dt class="col-6">Collateral to leave</dt>
-        <dd class="col-6">{{ ticket.collateral }}</dd>
+        <dd class="col-6">{{ ticket.collateral_type.name }}</dd>
         <dt class="col-6">PE class</dt>
         <dd class="col-6">{{ "Yes" if ticket.pe_class else "No" }}</dd>
+        <dt class="col-6">Joined</dt>
+        <dd class="col-6">{{ ticket.created_at|local }}</dd>
       </dl>
 
       {% if ticket.status == "waiting" %}
         <form id="leave-form" method="post"
-              action="{{ url_for('leave_queue', ticket_id=ticket.number) }}" class="mt-3">
+              action="{{ url_for('leave_queue', ticket_id=ticket.id) }}" class="mt-3">
           <button type="submit" class="btn btn-outline-dark btn-lg w-100">Leave the queue</button>
         </form>
       {% endif %}
@@ -72,7 +78,7 @@
 
 {% block scripts %}
 <script>
-  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.number) }}";
+  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.id) }}";
   const badge = document.getElementById("status-badge");
   const aheadText = document.getElementById("ahead-text");
   const leaveForm = document.getElementById("leave-form");
@@ -83,6 +89,7 @@
     "called": ["Called", "badge text-bg-success fs-6"],
     "served": ["Served", "badge text-bg-secondary fs-6"],
     "no-show": ["No-show", "badge text-bg-danger fs-6"],
+    "left": ["Left", "badge text-bg-secondary fs-6"],
   };
 
   // The sentence under the status, same wording as the server.
@@ -94,6 +101,7 @@
     }
     if (status === "called") return "It's your turn. Go to the counter.";
     if (status === "served") return "Your gear was issued. Enjoy your game!";
+    if (status === "left") return "You left the queue. Join again when you are ready.";
     return "This ticket is closed. Join the queue again to borrow gear.";
   }
 
@@ -110,7 +118,7 @@
 
       // Only a waiting borrower can leave, and a finished ticket needs no more checks.
       if (data.status !== "waiting" && leaveForm) leaveForm.remove();
-      if (data.status === "served" || data.status === "no-show") clearInterval(timer);
+      if (["served", "no-show", "left"].includes(data.status)) clearInterval(timer);
     } catch (err) {
       console.warn("Could not refresh status", err);
     }

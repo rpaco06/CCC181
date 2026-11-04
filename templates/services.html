@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Manage gear · VarsityQ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2">
+  <div>
+    <h1 class="vq-title mb-1">Manage gear</h1>
+    <p class="vq-sub mb-0">Add, edit, hide, or remove sports gear categories.</p>
+  </div>
+  <a href="{{ url_for('staff_dashboard') }}" class="btn btn-outline-dark">Back to queue</a>
+</div>
+<hr class="vq-rule">
+
+<div class="vq-card mb-4">
+  <h2 class="h5 mb-3">Add new gear category</h2>
+  <form method="post" action="{{ url_for('service_create') }}" class="row g-3 align-items-end">
+    <div class="col-12 col-md-4">
+      <label for="new-name" class="form-label">Gear name</label>
+      <input id="new-name" name="name" type="text" maxlength="60" required class="form-control" placeholder="e.g. Chess set">
+    </div>
+    <div class="col-12 col-md-3">
+      <label for="new-rack" class="form-label">Rack</label>
+      <input id="new-rack" name="rack" type="text" maxlength="30" required class="form-control" placeholder="e.g. Rack E">
+    </div>
+    <div class="col-12 col-md-3">
+      <label for="new-minutes" class="form-label">Avg. minutes</label>
+      <input id="new-minutes" name="avg_minutes" type="number" min="1" value="2" required class="form-control">
+    </div>
+    <div class="col-12 col-md-2">
+      <button type="submit" class="btn btn-vq w-100">Add</button>
+    </div>
+  </form>
+</div>
+
+<div class="vq-card">
+  <h2 class="h5 mb-3">Existing gear categories</h2>
+  {% for s in services %}
+    <div class="border-bottom py-3">
+      <form method="post" action="{{ url_for('service_edit', service_id=s.id) }}" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+          <label for="name-{{ s.id }}" class="form-label small">Name</label>
+          <input id="name-{{ s.id }}" name="name" type="text" maxlength="60" required value="{{ s.name }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-12 col-md-3">
+          <label for="rack-{{ s.id }}" class="form-label small">Rack</label>
+          <input id="rack-{{ s.id }}" name="rack" type="text" maxlength="30" required value="{{ s.rack }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="min-{{ s.id }}" class="form-label small">Avg. min</label>
+          <input id="min-{{ s.id }}" name="avg_minutes" type="number" min="1" required value="{{ s.avg_minutes }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="form-check mb-1">
+            <input id="active-{{ s.id }}" name="active" type="checkbox" class="form-check-input" {% if s.active %}checked{% endif %}>
+            <label for="active-{{ s.id }}" class="form-check-label small">Active</label>
+          </div>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-dark btn-sm flex-grow-1">Save</button>
+        </div>
+      </form>
+      <form method="post" action="{{ url_for('service_delete', service_id=s.id) }}"
+            data-confirm="Delete gear category '{{ s.name }}'? This cannot be undone." class="mt-2">
+        <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
