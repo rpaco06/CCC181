@@ -7,8 +7,8 @@
 - **Name:** Joexua Ross Rieck L. Paco
 - **Student ID:** 2024-1423
 - **Section:** CS3
-- **Date:** December 3, 2026
-- **Pull request:** [Add pull request link here once opened]
+- **Date:** November 4, 2026
+- **Pull request:** [https://github.com/rpaco06/CCC181/pull/4]
 - **Database:** PostgreSQL in Docker (`compose.yaml`, no local PostgreSQL fallback was used)
 
 ## 2. Requirements
