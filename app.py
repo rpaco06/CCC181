@@ -52,26 +52,7 @@ def seed():
 
     db.session.commit()
     print(f"Added {added_services} services and {added_collaterals} collateral types.")
-# Gear categories and where each one is stored (FR-03: storage rack locations).
 
-SERVICES = [
-    {"id": 1, "name": "Basketball", "rack": "Rack A"},
-    {"id": 2, "name": "Volleyball", "rack": "Rack B"},
-    {"id": 3, "name": "Badminton", "rack": "Rack C"},
-    {"id": 4, "name": "Table tennis", "rack": "Rack D"},
-]
-
-# What the student leaves with the gym staff (FR-01, FR-05).
-COLLATERALS = ["Student ID Card", "Other ID", "Cash deposit"]
-
-# Each ticket: number, name, student_id, service_id, collateral, pe_class, status
-# status is one of: waiting, called, served, no-show
-TICKETS = [
-    {"number": 1, "name": "Ana Reyes", "student_id": "2024-0123", "service_id": 1,
-     "collateral": "Student ID Card", "pe_class": True, "status": "waiting"},
-    {"number": 2, "name": "Ben Cruz", "student_id": "2024-0456", "service_id": 2,
-     "collateral": "Other ID", "pe_class": False, "status": "waiting"},
-]
 
 
 def get_service(service_id):
@@ -107,9 +88,18 @@ def index():
 STUDENT_ID_PATTERN = re.compile(r"^\d{4}-\d{4}$")
 
 
+def all_services():
+    return db.session.scalars(db.select(Service).order_by(Service.name)).all()
+
+
+def collateral_names():
+    return db.session.scalars(db.select(CollateralType.name).order_by(CollateralType.id)).all()
+
+
 @app.get("/join")
 def join_form():
-    return render_template("join.html", services=SERVICES, collaterals=COLLATERALS, form={})
+    return render_template("join.html", services=all_services(),
+                           collaterals=collateral_names(), form={})
 
 
 @app.post("/join")
@@ -121,28 +111,55 @@ def join():
     collateral = form.get("collateral", "")
     pe_class = form.get("pe_class") == "on"
 
+    service = db.session.get(Service, service_id) if service_id else None
+    collateral_type = db.session.scalar(
+        db.select(CollateralType).filter_by(name=collateral))
+
     # Never trust form input: the server checks every field.
     errors = {}
-    if not name:
-        errors["name"] = "Enter your full name."
+    if not name or len(name) > 100:
+        errors["name"] = "Enter your full name (up to 100 characters)."
     if not STUDENT_ID_PATTERN.match(student_id):
         errors["student_id"] = "Enter your student ID as 4 digits, a hyphen, then 4 digits (for example 2024-1423)."
-    if service_id not in [s["id"] for s in SERVICES]:
+    if service is None:
         errors["service_id"] = "Choose the gear you want to borrow."
-    if collateral not in COLLATERALS:
+    if collateral_type is None:
         errors["collateral"] = "Choose the collateral you will leave."
+
+    # Reuse the student's record if the ID is already known (the first name stays).
+    user = None
+    if not errors:
+        user = db.session.scalar(db.select(User).filter_by(student_id=student_id))
+        if user is not None:
+            active = db.session.scalar(
+                db.select(Ticket).filter(Ticket.user_id == user.id,
+                                         Ticket.status.in_(["waiting", "called"])))
+            if active is not None:
+                errors["student_id"] = (f"This student ID already has an active ticket "
+                                        f"(#{active.id}). Leave the queue first to join again.")
 
     if errors:
         flash("Please fix the highlighted fields.", "danger")
-        return render_template("join.html", services=SERVICES, collaterals=COLLATERALS,
-                               form=form, errors=errors), 400
+        return render_template("join.html", services=all_services(),
+                               collaterals=collateral_names(), form=form,
+                               errors=errors), 400
 
-    number = max((t["number"] for t in TICKETS), default=0) + 1
-    TICKETS.append({"number": number, "name": name, "student_id": student_id,
-                    "service_id": service_id, "collateral": collateral,
-                    "pe_class": pe_class, "status": "waiting"})
-    flash(f"You joined the queue. Your ticket is #{number}.", "success")
-    return redirect(url_for("ticket", ticket_id=number))
+    if user is None:
+        user = User(student_id=student_id, name=name)
+    ticket = Ticket(user=user, service=service, collateral_type=collateral_type,
+                    pe_class=pe_class)
+    db.session.add(ticket)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("Something went wrong saving your ticket. Please try again.", "danger")
+        return render_template("join.html", services=all_services(),
+                               collaterals=collateral_names(), form=form,
+                               errors={}), 409
+
+    flash(f"You joined the queue. Your ticket is #{ticket.id}.", "success")
+    return redirect(url_for("ticket", ticket_id=ticket.id))
 
 
 @app.get("/staff")
