@@ -5,6 +5,7 @@ then open http://127.0.0.1:5000
 """
 import os
 import re
+from datetime import timedelta, timezone
 
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
@@ -23,6 +24,7 @@ app.config["SQLALCHEMY_ECHO"] = os.environ.get("SQLALCHEMY_ECHO") == "1"
 
 db.init_app(app)
 migrate = Migrate(app, db)
+
 
 @app.cli.command("seed")
 def seed():
@@ -54,29 +56,23 @@ def seed():
     print(f"Added {added_services} services and {added_collaterals} collateral types.")
 
 
+PH_TIME = timezone(timedelta(hours=8))  # Philippine time has no daylight saving
 
-def get_service(service_id):
-    """Return the gear category with this id, or None."""
-    for service in SERVICES:
-        if service["id"] == service_id:
-            return service
-    return None
+
+@app.template_filter("local")
+def local_time(value):
+    """Show a database time in Philippine time, e.g. Oct 26, 08:01 AM."""
+    return value.astimezone(PH_TIME).strftime("%b %d, %I:%M %p") if value else ""
 
 
 def people_ahead(t):
-    """People still waiting who arrived before this ticket.
-
-    Staff call the next person in order of arrival, so everyone at the counter
-    counts, whatever gear they asked for.
-    """
-    return sum(1 for x in TICKETS if x["status"] == "waiting" and x["number"] < t["number"])
-
-def get_ticket(number):
-    """Return the ticket with this number, or None."""
-    for t in TICKETS:
-        if t["number"] == number:
-            return t
-    return None
+    """Count tickets still waiting that joined before t. All gear counts,
+    because staff call the next person in order of arrival."""
+    stmt = (db.select(func.count())
+            .select_from(Ticket)
+            .where(Ticket.status == "waiting",
+                   Ticket.created_at < t.created_at))
+    return db.session.scalar(stmt)
 
 
 @app.route("/")
@@ -165,14 +161,15 @@ def join():
 @app.get("/staff")
 def staff_dashboard():
     service_id = request.args.get("service_id", type=int)
-    queue = [t for t in TICKETS if t["status"] in ("waiting", "called")]
+    stmt = (db.select(Ticket)
+            .where(Ticket.status.in_(["waiting", "called"]))
+            .order_by(Ticket.created_at))
     if service_id:
-        queue = [t for t in queue if t["service_id"] == service_id]
-    queue.sort(key=lambda t: t["number"])  # order of arrival
-    waiting = sum(1 for t in queue if t["status"] == "waiting")
-    by_id = {s["id"]: s for s in SERVICES}
-    return render_template("staff.html", queue=queue, services=SERVICES,
-                           by_id=by_id, selected=service_id, waiting=waiting)
+        stmt = stmt.where(Ticket.service_id == service_id)
+    queue = db.session.scalars(stmt).all()
+    waiting = sum(1 for t in queue if t.status == "waiting")
+    return render_template("staff.html", queue=queue, services=all_services(),
+                           selected=service_id, waiting=waiting)
 
 
 @app.post("/staff/call-next")
@@ -215,21 +212,15 @@ def staff_action(ticket_id, action):
 
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
-    # <int:ticket_id> only matches numbers, so /queue/abc returns 404.
-    t = get_ticket(ticket_id)
-    if t is None:
-        abort(404)
-    ahead = people_ahead(t)
-    return render_template("ticket.html", ticket=t, service=get_service(t["service_id"]),
-                           ahead=ahead)
+    t = db.get_or_404(Ticket, ticket_id)
+    return render_template("ticket.html", ticket=t, service=t.service,
+                           ahead=people_ahead(t))
 
 
 @app.get("/queue/<int:ticket_id>/status.json")
 def ticket_status(ticket_id):
-    t = get_ticket(ticket_id)
-    if t is None:
-        abort(404)
-    return {"status": t["status"], "ahead": people_ahead(t)}
+    t = db.get_or_404(Ticket, ticket_id)
+    return {"status": t.status, "ahead": people_ahead(t)}
 
 
 @app.post("/queue/<int:ticket_id>/leave")
@@ -243,6 +234,7 @@ def leave_queue(ticket_id):
     t["status"] = "no-show"
     flash(f"You left the queue. Ticket #{ticket_id} was cancelled.", "info")
     return redirect(url_for("index"))
+
 
 if __name__ == "__main__":
     # Lets you also start the app with: python app.py
