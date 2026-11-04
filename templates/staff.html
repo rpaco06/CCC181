@@ -6,8 +6,13 @@
 {% endmacro %}
 
 {% block content %}
-<h1 class="vq-title">Active borrowers queue</h1>
-<p class="vq-sub">Call the next borrower and mark gear issued.</p>
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2">
+  <div>
+    <h1 class="vq-title mb-1">Active borrowers queue</h1>
+    <p class="vq-sub mb-0">Call the next borrower and mark gear issued.</p>
+  </div>
+  <a href="{{ url_for('services_list') }}" class="btn btn-outline-dark">Manage gear</a>
+</div>
 <hr class="vq-rule">
 
 <div class="vq-card mb-4">

@@ -86,7 +86,10 @@ STUDENT_ID_PATTERN = re.compile(r"^\d{4}-\d{4}$")
 
 def all_services():
     return db.session.scalars(db.select(Service).order_by(Service.name)).all()
-
+def active_services():
+    return db.session.scalars(
+        db.select(Service).where(Service.active.is_(True)).order_by(Service.name)
+    ).all()
 
 def collateral_names():
     return db.session.scalars(db.select(CollateralType.name).order_by(CollateralType.id)).all()
@@ -94,7 +97,7 @@ def collateral_names():
 
 @app.get("/join")
 def join_form():
-    return render_template("join.html", services=all_services(),
+    return render_template("join.html", services=active_services(),
                            collaterals=collateral_names(), form={})
 
 
@@ -117,7 +120,7 @@ def join():
         errors["name"] = "Enter your full name (up to 100 characters)."
     if not STUDENT_ID_PATTERN.match(student_id):
         errors["student_id"] = "Enter your student ID as 4 digits, a hyphen, then 4 digits (for example 2024-1423)."
-    if service is None:
+    if service is None or not service.active:
         errors["service_id"] = "Choose the gear you want to borrow."
     if collateral_type is None:
         errors["collateral"] = "Choose the collateral you will leave."
@@ -136,7 +139,7 @@ def join():
 
     if errors:
         flash("Please fix the highlighted fields.", "danger")
-        return render_template("join.html", services=all_services(),
+        return render_template("join.html", services=active_services(),
                                collaterals=collateral_names(), form=form,
                                errors=errors), 400
 
@@ -150,7 +153,7 @@ def join():
     except IntegrityError:
         db.session.rollback()
         flash("Something went wrong saving your ticket. Please try again.", "danger")
-        return render_template("join.html", services=all_services(),
+        return render_template("join.html", services=active_services(),
                                collaterals=collateral_names(), form=form,
                                errors={}), 409
 
@@ -247,6 +250,71 @@ def leave_queue(ticket_id):
     flash(f"You left the queue. Ticket #{ticket_id} was cancelled.", "info")
     return redirect(url_for("index"))
 
+
+@app.get("/staff/services")
+def services_list():
+    return render_template("services.html", services=all_services())
+
+
+@app.post("/staff/services")
+def service_create():
+    name = request.form.get("name", "").strip()
+    rack = request.form.get("rack", "").strip()
+    avg_minutes = request.form.get("avg_minutes", type=int)
+
+    if not name or len(name) > 60 or not rack or len(rack) > 30 or not avg_minutes or avg_minutes < 1:
+        flash("Enter a gear name (max 60), rack (max 30), and average minutes above 0.", "danger")
+        return redirect(url_for("services_list"))
+
+    db.session.add(Service(name=name, rack=rack, avg_minutes=avg_minutes))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash(f"A gear category named '{name}' already exists.", "danger")
+        return redirect(url_for("services_list"))
+
+    flash(f"Added gear category '{name}'.", "success")
+    return redirect(url_for("services_list"))
+
+
+@app.post("/staff/services/<int:service_id>/edit")
+def service_edit(service_id):
+    s = db.get_or_404(Service, service_id)
+    name = request.form.get("name", "").strip()
+    rack = request.form.get("rack", "").strip()
+    avg_minutes = request.form.get("avg_minutes", type=int)
+    active = "active" in request.form
+
+    if not name or len(name) > 60 or not rack or len(rack) > 30 or not avg_minutes or avg_minutes < 1:
+        flash("Enter a valid gear name, rack, and average minutes above 0.", "danger")
+        return redirect(url_for("services_list"))
+
+    s.name = name
+    s.rack = rack
+    s.avg_minutes = avg_minutes
+    s.active = active
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash(f"A gear category named '{name}' already exists.", "danger")
+        return redirect(url_for("services_list"))
+
+    flash(f"Updated '{s.name}'.", "info")
+    return redirect(url_for("services_list"))
+
+
+@app.post("/staff/services/<int:service_id>/delete")
+def service_delete(service_id):
+    s = db.get_or_404(Service, service_id)
+    if s.tickets:
+        flash(f"Cannot delete '{s.name}' because it has existing tickets. Uncheck Active to hide it instead.", "warning")
+        return redirect(url_for("services_list"))
+    db.session.delete(s)
+    db.session.commit()
+    flash(f"Deleted gear category '{s.name}'.", "warning")
+    return redirect(url_for("services_list"))
 
 if __name__ == "__main__":
     # Lets you also start the app with: python app.py
