@@ -1,4 +1,4 @@
-﻿"""Parameterized PostgreSQL queries for VarsityQ (Week 6: Q1-Q5)."""
+﻿"""Parameterized PostgreSQL queries for VarsityQ (Week 6: Q1-Q6)."""
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import text
@@ -11,7 +11,7 @@ def today_ph() -> date:
     return datetime.now(PH_TIME).date()
 
 
-# Q1: Active Staff Queue View (FR-03, FR-14)
+# Q1: Active Staff Queue View + Scalar Subquery for waiting_long (Part 2 & Part 4, FR-03, FR-14)
 Q1_ACTIVE_QUEUE = text("""
     SELECT
         t.id AS ticket_id,
@@ -24,7 +24,15 @@ Q1_ACTIVE_QUEUE = text("""
         s.id AS service_id,
         s.name AS gear_name,
         s.rack,
-        c.name AS collateral_name
+        c.name AS collateral_name,
+        (
+            t.status = 'waiting'
+            AND EXTRACT(EPOCH FROM (NOW() - t.created_at)) / 60.0 > (
+                SELECT AVG(EXTRACT(EPOCH FROM (called_at - created_at)) / 60.0)
+                FROM tickets
+                WHERE called_at IS NOT NULL
+            )
+        ) AS waiting_long
     FROM tickets t
     INNER JOIN users u ON u.id = t.user_id
     INNER JOIN services s ON s.id = t.service_id
@@ -40,19 +48,25 @@ def get_active_queue(session, service_id: int | None = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-# Q2: Student Live Position ("My Place") (FR-02, NFR-03)
+# Q2: Student Live Position ("My Place") using Window Functions (Part 3, FR-02, NFR-03)
 Q2_STUDENT_POSITION = text("""
     WITH waiting_line AS (
         SELECT
             id,
-            ROW_NUMBER() OVER (ORDER BY created_at ASC, id ASC) - 1 AS ahead
+            ROW_NUMBER() OVER (
+                PARTITION BY service_id
+                ORDER BY created_at ASC, id ASC
+            ) AS position,
+            COUNT(*) OVER (PARTITION BY service_id) AS in_line
         FROM tickets
         WHERE status = 'waiting'
     )
     SELECT
         t.id AS ticket_id,
         t.status,
-        COALESCE(w.ahead, 0) AS ahead
+        w.position,
+        w.in_line,
+        COALESCE(w.position - 1, 0) AS ahead
     FROM tickets t
     LEFT JOIN waiting_line w ON w.id = t.id
     WHERE t.id = :ticket_id
@@ -89,7 +103,7 @@ def get_gear_live_load(session) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-# Q4: Mang Bert's Daily Staff Report (FR-17)
+# Q4: Today by Gear Category — LEFT JOIN + Conditional Aggregation (Part 4, FR-17)
 Q4_DAILY_STAFF_REPORT = text("""
     SELECT
         s.id AS service_id,
@@ -128,7 +142,7 @@ def get_daily_staff_report(session, report_date: date | None = None) -> list[dic
     return result
 
 
-# Q5: Collateral & Peak-Hour Breakdown (FR-17)
+# Q5: Mang Bert's Persona Report — Collateral & Peak-Hour Breakdown (Part 4, FR-17)
 Q5_COLLATERAL_BREAKDOWN = text("""
     WITH filtered_tickets AS (
         SELECT id, collateral_type_id
@@ -174,3 +188,57 @@ def get_collateral_and_peak_hours(session, report_date: date | None = None) -> d
         for r in session.execute(Q5_PEAK_HOURS, {"report_date": report_date}).mappings().all()
     ]
     return {"collateral": collateral, "peak_hours": peak_hours}
+
+
+# Q6: 7-Day Daily Summary using CTE + FILTER (Part 4, FR-17)
+Q6_SEVEN_DAY_SUMMARY = text("""
+    WITH days AS (
+        SELECT generate_series(
+            CAST(:end_date AS DATE) - INTERVAL '6 days',
+            CAST(:end_date AS DATE),
+            INTERVAL '1 day'
+        )::date AS report_day
+    ),
+    local_tickets AS (
+        SELECT
+            id,
+            status,
+            created_at,
+            called_at,
+            (created_at AT TIME ZONE 'Asia/Manila')::date AS local_day
+        FROM tickets
+        WHERE (created_at AT TIME ZONE 'Asia/Manila')::date
+              BETWEEN CAST(:end_date AS DATE) - INTERVAL '6 days'
+                  AND CAST(:end_date AS DATE)
+    )
+    SELECT
+        d.report_day,
+        COUNT(lt.id) AS total_tickets,
+        COUNT(lt.id) FILTER (WHERE lt.status = 'served') AS issued_count,
+        COUNT(lt.id) FILTER (WHERE lt.status = 'no-show') AS no_show_count,
+        COUNT(lt.id) FILTER (WHERE lt.status = 'left') AS left_count,
+        ROUND(
+            COALESCE(
+                100.0 * COUNT(lt.id) FILTER (WHERE lt.status = 'served')
+                / NULLIF(COUNT(lt.id), 0),
+                0
+            )::numeric,
+            1
+        ) AS served_pct
+    FROM days d
+    LEFT JOIN local_tickets lt ON lt.local_day = d.report_day
+    GROUP BY d.report_day
+    ORDER BY d.report_day DESC
+""")
+
+
+def get_seven_day_summary(session, end_date: date | None = None) -> list[dict]:
+    target_date = end_date or today_ph()
+    rows = session.execute(Q6_SEVEN_DAY_SUMMARY, {"end_date": target_date}).mappings().all()
+    result = []
+    for r in rows:
+        item = dict(r)
+        item["report_day"] = item["report_day"].isoformat()
+        item["served_pct"] = float(item["served_pct"])
+        result.append(item)
+    return result

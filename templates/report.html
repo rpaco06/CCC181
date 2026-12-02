@@ -25,7 +25,7 @@
 
 <div class="table-responsive vq-card p-0 mb-4" tabindex="0" role="region" aria-label="Daily gear summary table">
   <table class="table caption-top align-middle mb-0 vq-table">
-    <caption class="px-3 pt-3">Gear activity breakdown by category.</caption>
+    <caption class="px-3 pt-3">Gear activity breakdown by category ({{ report_date }}).</caption>
     <thead>
       <tr>
         <th scope="col">Gear (rack)</th>
@@ -47,6 +47,34 @@
           <td>{{ row.left_count }}</td>
           <td>{{ row.pe_class_count }}</td>
           <td>{{ "%.1f"|format(row.avg_wait_minutes) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="table-responsive vq-card p-0 mb-4" tabindex="0" role="region" aria-label="7-day daily summary table">
+  <table class="table caption-top align-middle mb-0 vq-table">
+    <caption class="px-3 pt-3">7-day daily summary (CTE + FILTER, ending {{ report_date }}).</caption>
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Joined</th>
+        <th scope="col">Issued</th>
+        <th scope="col">No-shows</th>
+        <th scope="col">Left queue</th>
+        <th scope="col">Issued %</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for day in seven_day %}
+        <tr>
+          <td class="font-monospace">{{ day.report_day }}</td>
+          <td>{{ day.total_tickets }}</td>
+          <td>{{ day.issued_count }}</td>
+          <td>{{ day.no_show_count }}</td>
+          <td>{{ day.left_count }}</td>
+          <td>{{ "%.1f"|format(day.served_pct) }}%</td>
         </tr>
       {% endfor %}
     </tbody>

@@ -162,13 +162,8 @@ def join():
 @app.get("/staff")
 def staff_dashboard():
     service_id = request.args.get("service_id", type=int)
-    stmt = (db.select(Ticket)
-            .where(Ticket.status.in_(["waiting", "called"]))
-            .order_by(Ticket.created_at))
-    if service_id:
-        stmt = stmt.where(Ticket.service_id == service_id)
-    queue = db.session.scalars(stmt).all()
-    waiting = sum(1 for t in queue if t.status == "waiting")
+    queue = queries.get_active_queue(db.session, service_id=service_id)
+    waiting = sum(1 for t in queue if t["status"] == "waiting")
     return render_template("staff.html", queue=queue, services=all_services(),
                            selected=service_id, waiting=waiting)
 
@@ -227,14 +222,27 @@ def delete_ticket(ticket_id):
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
-    return render_template("ticket.html", ticket=t, service=t.service,
-                           ahead=people_ahead(t))
+    pos = queries.get_student_position(db.session, t.id) or {}
+    return render_template(
+        "ticket.html",
+        ticket=t,
+        service=t.service,
+        position=pos.get("position"),
+        in_line=pos.get("in_line"),
+        ahead=pos.get("ahead", 0),
+    )
 
 
 @app.get("/queue/<int:ticket_id>/status.json")
 def ticket_status(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
-    return {"status": t.status, "ahead": people_ahead(t)}
+    pos = queries.get_student_position(db.session, t.id) or {}
+    return {
+        "status": t.status,
+        "position": pos.get("position"),
+        "in_line": pos.get("in_line"),
+        "ahead": pos.get("ahead", 0),
+    }
 
 
 @app.post("/queue/<int:ticket_id>/leave")
@@ -326,11 +334,13 @@ def staff_report():
         flash("Invalid date format; showing today's summary.", "warning")
         target_date = queries.today_ph()
     summary = queries.get_daily_staff_report(db.session, report_date=target_date)
+    seven_day = queries.get_seven_day_summary(db.session, end_date=target_date)
     breakdown = queries.get_collateral_and_peak_hours(db.session, report_date=target_date)
     return render_template(
         "report.html",
         report_date=target_date.isoformat(),
         summary=summary,
+        seven_day=seven_day,
         collateral=breakdown["collateral"],
         peak_hours=breakdown["peak_hours"],
     )
@@ -340,4 +350,4 @@ def staff_report():
 
 if __name__ == "__main__":
     # Lets you also start the app with: python app.py
-    app.run(debug=True)
+    app.run(debug=True, port=5001)
