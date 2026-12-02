@@ -8,7 +8,7 @@
 - **Student ID:** 2024-1423
 - **Section:** CS3
 - **Date:** November 4, 2026
-- **Pull request:** [https://github.com/rpaco06/CCC181/pull/4]
+- **Pull request:** [PR #4](https://github.com/rpaco06/CCC181/pull/4)
 - **Database:** PostgreSQL in Docker (`compose.yaml`, no local PostgreSQL fallback was used)
 
 ## 2. Requirements
@@ -16,7 +16,7 @@
 I documented functional and non-functional requirements with IDs, priorities, and data-storage flags in [docs/requirements.md](../requirements.md) (with data-backed requirements mapped in [docs/week4/schema.md](schema.md)).
 
 - **MVP:** Joining the queue with name, student ID, gear category, PE class flag, and collateral; checking ticket status and waiting count ahead; viewing the queue with rack locations and gear filtering; calling next, marking issued (`served`), marking `no-show`, or leaving (`left`); preventing duplicate active tickets per student; and managing gear categories.
-- **Check with a real person:** [Replace this with the person's role from your setting, what they told you, and what you changed in docs/requirements.md.]
+- **Check with a real person:** Checked with an **MSU-IIT PE student and intramural player**, who pointed out that students sometimes line up twice in two tabs to grab whichever gear opens first and also need a way to cancel if their PE professor dismisses them early. In response, I added **FR-10 ★** (block duplicate active tickets per Student ID) and **FR-09** (allow waiting students to leave the queue) in [docs/requirements.md](../requirements.md).
 
 ## 3. ERD
 
