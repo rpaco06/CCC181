@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import (
@@ -94,4 +94,21 @@ class Ticket(db.Model):
             unique=True,
             postgresql_where=text("status IN ('waiting', 'called')"),
         ),
+        # Fast FIFO lookup for staff_call_next, Q2 (waiting position), and people_ahead.
+        Index(
+            "ix_tickets_waiting_order",
+            "created_at",
+            "id",
+            postgresql_where=text("status = 'waiting'"),
+        ),
+        # Fast filtered staff queue (Q1) and per-gear live load (Q3).
+        Index(
+            "ix_tickets_active_service_order",
+            "service_id",
+            "created_at",
+            "id",
+            postgresql_where=text("status IN ('waiting', 'called')"),
+        ),
+        # Speeds up daily report (Q4) and peak-hour (Q5) date filtering.
+        Index("ix_tickets_created_at", "created_at"),
     )

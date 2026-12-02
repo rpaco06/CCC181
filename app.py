@@ -1,4 +1,4 @@
-"""VarsityQ: a queue management system for borrowing sports gear at MSU-IIT.
+﻿"""VarsityQ: a queue management system for borrowing sports gear at MSU-IIT.
 Run it with:
     flask --app app run --debug
 then open http://127.0.0.1:5000
@@ -180,7 +180,7 @@ def staff_call_next():
     # Staff actions change data, so they use POST and never a plain link.
     service_id = request.form.get("service_id", type=int)
     stmt = (db.select(Ticket).filter_by(status="waiting")
-            .order_by(Ticket.created_at, Ticket.id).limit(1))
+            .order_by(Ticket.created_at, Ticket.id).with_for_update(skip_locked=True).limit(1))
     if service_id:
         stmt = stmt.where(Ticket.service_id == service_id)
     nxt = db.session.scalar(stmt)
