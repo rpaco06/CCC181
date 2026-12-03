@@ -1,7 +1,9 @@
 ﻿"""Parameterized PostgreSQL queries for VarsityQ (Week 6: Q1-Q6)."""
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import text
+from sqlalchemy import func, select, text
+
+from models import Ticket
 
 PH_TIME = timezone(timedelta(hours=8))
 
@@ -242,3 +244,31 @@ def get_seven_day_summary(session, end_date: date | None = None) -> list[dict]:
         item["served_pct"] = float(item["served_pct"])
         result.append(item)
     return result
+
+
+# Part 5: Atomic Call Next with Row-Level Locking (FOR UPDATE SKIP LOCKED, FR-04, NFR-02)
+def call_next_ticket(session, service_id: int | None = None) -> Ticket | None:
+    """Atomically claim the oldest waiting ticket using FOR UPDATE SKIP LOCKED.
+
+    Two concurrent staff counters calling this at the same millisecond will
+    never receive the same ticket: the second transaction skips the locked row
+    and claims the next waiting ticket instead.
+    """
+    stmt = (
+        select(Ticket)
+        .filter_by(status="waiting")
+        .order_by(Ticket.created_at.asc(), Ticket.id.asc())
+        .with_for_update(skip_locked=True)
+        .limit(1)
+    )
+    if service_id is not None:
+        stmt = stmt.where(Ticket.service_id == service_id)
+
+    nxt = session.scalar(stmt)
+    if nxt is None:
+        return None
+
+    nxt.status = "called"
+    nxt.called_at = func.now()
+    session.commit()
+    return nxt

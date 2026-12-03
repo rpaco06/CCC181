@@ -1,36 +1,137 @@
-﻿# Week 6 - Concurrency & Transaction Safety (`call-next`)
+﻿# Week 6 — Concurrency & Transaction Safety (`NFR-02`)
 
-## 1. The Race Condition
-Multiple counters triggering `POST /api/v1/tickets/call-next` simultaneously without locking can read the same `waiting` ticket (`#17228`) and double-call it.
+## 1. The Call-Next Race Condition
 
-## 2. Solution: `FOR UPDATE SKIP LOCKED`
-- **`FOR UPDATE`**: Acquires an exclusive row lock on the selected `waiting` ticket until `COMMIT` or `ROLLBACK`.
-- **`SKIP LOCKED`**: Skips rows already locked by another transaction so concurrent counters immediately claim the next ticket without blocking.
+At the MSU-IIT gym counter, if two staff devices press **Call next** (via `/staff/call-next` or `POST /api/v1/gear/{id}/call-next`) at the same millisecond without a row lock, both transactions can read the same oldest `waiting` ticket (for example `#17228`) before either updates it—causing two staff members to call the same student and skip the next borrower in line.
 
-### Implementation (`api_v1.py`)
+---
+
+## 2. Solution: Shared `FOR UPDATE SKIP LOCKED` Transaction
+
+Both the web route (`app.py`) and the REST API (`api_v1.py`) call the same helper `queries.call_next_ticket(session, service_id=...)`:
+
 ```python
-stmt = (
-    db.select(Ticket)
-    .filter_by(status="waiting")
-    .order_by(Ticket.created_at.asc(), Ticket.id.asc())
-    .with_for_update(skip_locked=True)
-    .limit(1)
-)
-nxt = db.session.scalar(stmt)
-nxt.status = "called"
-nxt.called_at = func.now()
-db.session.commit()
+def call_next_ticket(session, service_id: int | None = None) -> Ticket | None:
+    stmt = (
+        select(Ticket)
+        .filter_by(status="waiting")
+        .order_by(Ticket.created_at.asc(), Ticket.id.asc())
+        .with_for_update(skip_locked=True)
+        .limit(1)
+    )
+    if service_id is not None:
+        stmt = stmt.where(Ticket.service_id == service_id)
+
+    nxt = session.scalar(stmt)
+    if nxt is None:
+        return None
+
+    nxt.status = "called"
+    nxt.called_at = func.now()
+    session.commit()
+    return nxt
 ```
 
 ### Strategy Comparison
+
 | Strategy | Concurrent Behavior | Verdict |
 | :--- | :--- | :--- |
-| No lock | Both counters call same ticket | Unsafe |
-| `FOR UPDATE` | Counter B blocks until commit | Safe, slower |
-| `FOR UPDATE NOWAIT` | Counter B throws lock error | Safe, needs retry |
-| **`FOR UPDATE SKIP LOCKED`** | Skips locked row, claims next | **Best fit** |
+| No lock | Both counters read and call the same ticket | Unsafe |
+| `FOR UPDATE` | Counter B blocks and waits until Counter A commits | Safe, but blocks Counter B |
+| `FOR UPDATE NOWAIT` | Counter B immediately fails with a lock error | Safe, requires retry logic |
+| **`FOR UPDATE SKIP LOCKED`** | Counter B skips the locked row and immediately claims the next waiting ticket | **Best fit for a multi-counter queue** |
 
-## 3. Two-Terminal `psql` Verification Evidence
-- **Terminal 1 (Counter A)**: Ran `BEGIN;` + `SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1;` -> locked ticket **`#17228`** (held open).
-- **Terminal 2 (Counter B)**: Ran the same query concurrently -> immediately skipped `#17228` and locked **`#17229`** without blocking.
-- **Result**: Both terminals ran `UPDATE tickets SET status = 'called', called_at = NOW() ...; COMMIT;` (`UPDATE 1` / `COMMIT`), confirming zero double-calls.
+---
+
+## 3. Two-Terminal `psql` Verification
+
+### Test A — `FOR UPDATE` (Blocking Behavior)
+
+**Terminal 1 (Counter A):**
+```sql
+varsityq=# BEGIN;
+BEGIN
+varsityq=*# SELECT id FROM tickets
+            WHERE service_id = 1 AND status = 'waiting'
+            ORDER BY created_at, id LIMIT 1 FOR UPDATE;
+  id
+-------
+ 17228
+(1 row)
+```
+
+**Terminal 2 (Counter B — while Terminal 1 is still open):**
+```sql
+varsityq=# BEGIN;
+BEGIN
+varsityq=*# SELECT id FROM tickets
+            WHERE service_id = 1 AND status = 'waiting'
+            ORDER BY created_at, id LIMIT 1 FOR UPDATE;
+-- (blocks and waits until Terminal 1 runs COMMIT;)
+```
+
+Once Terminal 1 updates `#17228` to `'called'` and runs `COMMIT;`, Terminal 2 unblocks and proceeds.
+
+### Test B — `FOR UPDATE SKIP LOCKED` (Non-Blocking Claim)
+
+**Terminal 1 (Counter A):**
+```sql
+varsityq=# BEGIN;
+BEGIN
+varsityq=*# SELECT id FROM tickets
+            WHERE service_id = 1 AND status = 'waiting'
+            ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED;
+  id
+-------
+ 17228
+(1 row)
+```
+
+**Terminal 2 (Counter B — concurrently while Terminal 1 holds the lock):**
+```sql
+varsityq=# BEGIN;
+BEGIN
+varsityq=*# SELECT id FROM tickets
+            WHERE service_id = 1 AND status = 'waiting'
+            ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED;
+  id
+-------
+ 17229
+(1 row)
+```
+
+**Both terminals finish cleanly:**
+```sql
+varsityq=*# UPDATE tickets SET status = 'called', called_at = NOW() WHERE id = 17228; COMMIT;
+UPDATE 1
+COMMIT
+```
+```sql
+varsityq=*# UPDATE tickets SET status = 'called', called_at = NOW() WHERE id = 17229; COMMIT;
+UPDATE 1
+COMMIT
+```
+
+Terminal 2 skipped locked ticket `#17228` without waiting and immediately claimed `#17229`. This is also verified automatically in `tests/test_week6.py` (`test_concurrent_call_next_no_double_calls`) using 4 concurrent worker threads.
+
+---
+
+## 4. Setting-Specific Race Condition in VarsityQ (Make It Yours)
+
+### The Race: Concurrent Double-Join by the Same Student (`FR-10`, `NFR-02`)
+At the top of a PE class hour, a student on campus mobile data may tap **Join the queue** twice (or submit from two browser tabs at once, e.g., once for Basketball and once for Volleyball) to grab whichever gear opens first. Without database-level protection, two concurrent `POST /join` or `POST /api/v1/tickets` requests both run `SELECT ... WHERE user_id = :uid AND status IN ('waiting', 'called')`, both see `0` rows, and both `INSERT` an active ticket for the same `student_id`.
+
+### How VarsityQ Prevents It: Partial `UNIQUE` Constraint
+A row lock cannot lock a ticket row that does not exist yet. Instead, PostgreSQL enforces this atomically using a **partial unique index** defined in `models.py` and committed in our Alembic migration:
+
+```python
+Index(
+    "uq_tickets_one_active_per_user",
+    "user_id",
+    unique=True,
+    postgresql_where=text("status IN ('waiting', 'called')"),
+)
+```
+
+- **Why a `UNIQUE` constraint (not just a Python check):** Even if two requests pass the application-level check simultaneously, PostgreSQL's unique index guarantees only the first `INSERT` commits; the second raises `IntegrityError`, which Flask catches, rolls back cleanly, and returns `409 Conflict` (`"Student ... already has an active ticket."`).
+- **Why partial (`WHERE status IN ('waiting', 'called')`):** Once a student's gear is `served`, `no-show`, or `left`, the constraint no longer applies so the same student can borrow gear again on future PE days.

@@ -67,12 +67,6 @@ def local_time(value):
     return value.astimezone(PH_TIME).strftime("%b %d, %I:%M %p") if value else ""
 
 
-def people_ahead(t):
-    """Count tickets still waiting that joined before t using Q2."""
-    pos = queries.get_student_position(db.session, t.id)
-    return pos["ahead"] if pos else 0
-
-
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -172,17 +166,10 @@ def staff_dashboard():
 def staff_call_next():
     # Staff actions change data, so they use POST and never a plain link.
     service_id = request.form.get("service_id", type=int)
-    stmt = (db.select(Ticket).filter_by(status="waiting")
-            .order_by(Ticket.created_at, Ticket.id).with_for_update(skip_locked=True).limit(1))
-    if service_id:
-        stmt = stmt.where(Ticket.service_id == service_id)
-    nxt = db.session.scalar(stmt)
+    nxt = queries.call_next_ticket(db.session, service_id=service_id)
     if nxt is None:
         flash("No one is waiting.", "warning")
     else:
-        nxt.status = "called"
-        nxt.called_at = func.now()  # the database fills in the time
-        db.session.commit()
         flash(f"Ticket #{nxt.id} ({nxt.user.name}) called.", "info")
     return redirect(url_for("staff_dashboard", service_id=service_id))
 
