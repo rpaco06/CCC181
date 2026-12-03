@@ -5,7 +5,7 @@ then open http://127.0.0.1:5000
 """
 import os
 import re
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
@@ -13,6 +13,8 @@ from flask_migrate import Migrate
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
+from api_v1 import api_v1
+import queries
 from models import CollateralType, Service, Ticket, User, db
 
 load_dotenv()
@@ -66,13 +68,9 @@ def local_time(value):
 
 
 def people_ahead(t):
-    """Count tickets still waiting that joined before t. All gear counts,
-    because staff call the next person in order of arrival."""
-    stmt = (db.select(func.count())
-            .select_from(Ticket)
-            .where(Ticket.status == "waiting",
-                   Ticket.created_at < t.created_at))
-    return db.session.scalar(stmt)
+    """Count tickets still waiting that joined before t using Q2."""
+    pos = queries.get_student_position(db.session, t.id)
+    return pos["ahead"] if pos else 0
 
 
 @app.route("/")
@@ -315,6 +313,30 @@ def service_delete(service_id):
     db.session.commit()
     flash(f"Deleted gear category '{s.name}'.", "warning")
     return redirect(url_for("services_list"))
+
+app.register_blueprint(api_v1)
+
+
+@app.get("/staff/report")
+def staff_report():
+    date_str = request.args.get("date")
+    try:
+        target_date = date.fromisoformat(date_str) if date_str else queries.today_ph()
+    except ValueError:
+        flash("Invalid date format; showing today's summary.", "warning")
+        target_date = queries.today_ph()
+    summary = queries.get_daily_staff_report(db.session, report_date=target_date)
+    breakdown = queries.get_collateral_and_peak_hours(db.session, report_date=target_date)
+    return render_template(
+        "report.html",
+        report_date=target_date.isoformat(),
+        summary=summary,
+        collateral=breakdown["collateral"],
+        peak_hours=breakdown["peak_hours"],
+    )
+
+
+
 
 if __name__ == "__main__":
     # Lets you also start the app with: python app.py

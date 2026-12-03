@@ -1,0 +1,106 @@
+﻿{% extends "base.html" %}
+{% block title %}Daily report · VarsityQ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2">
+  <div>
+    <h1 class="vq-title mb-1">Daily gear summary</h1>
+    <p class="vq-sub mb-0">Issued gear, no-shows, early departures, and peak hours for {{ report_date }}.</p>
+  </div>
+  <a href="{{ url_for('staff_dashboard') }}" class="btn btn-outline-dark">Back to queue</a>
+</div>
+<hr class="vq-rule">
+
+<div class="vq-card mb-4">
+  <form method="get" action="{{ url_for('staff_report') }}" class="row g-3 align-items-end">
+    <div class="col-12 col-sm-auto">
+      <label for="report_date" class="form-label">Report date (PH time)</label>
+      <input type="date" id="report_date" name="date" value="{{ report_date }}" class="form-control">
+    </div>
+    <div class="col-12 col-sm-auto">
+      <button type="submit" class="btn btn-vq">View summary</button>
+    </div>
+  </form>
+</div>
+
+<div class="table-responsive vq-card p-0 mb-4" tabindex="0" role="region" aria-label="Daily gear summary table">
+  <table class="table caption-top align-middle mb-0 vq-table">
+    <caption class="px-3 pt-3">Gear activity breakdown by category.</caption>
+    <thead>
+      <tr>
+        <th scope="col">Gear (rack)</th>
+        <th scope="col">Total</th>
+        <th scope="col">Issued</th>
+        <th scope="col">No-shows</th>
+        <th scope="col">Early departures</th>
+        <th scope="col">PE class</th>
+        <th scope="col">Avg wait (min)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in summary %}
+        <tr>
+          <td><strong>{{ row.gear_name }}</strong><br><span class="vq-rack">{{ row.rack }}</span></td>
+          <td>{{ row.total_tickets }}</td>
+          <td>{{ row.issued_count }}</td>
+          <td>{{ row.no_show_count }}</td>
+          <td>{{ row.left_count }}</td>
+          <td>{{ row.pe_class_count }}</td>
+          <td>{{ "%.1f"|format(row.avg_wait_minutes) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-md-6">
+    <div class="table-responsive vq-card p-0">
+      <table class="table caption-top align-middle mb-0 vq-table">
+        <caption class="px-3 pt-3">Collateral left at counter</caption>
+        <thead>
+          <tr>
+            <th scope="col">Collateral</th>
+            <th scope="col">Tickets</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in collateral %}
+            <tr>
+              <td>{{ c.collateral_name }}</td>
+              <td>{{ c.ticket_count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-12 col-md-6">
+    <div class="table-responsive vq-card p-0">
+      <table class="table caption-top align-middle mb-0 vq-table">
+        <caption class="px-3 pt-3">Peak hours (PH time)</caption>
+        <thead>
+          <tr>
+            <th scope="col">Hour</th>
+            <th scope="col">Tickets</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if peak_hours %}
+            {% for h in peak_hours %}
+              <tr>
+                <td>{{ "%02d:00"|format(h.hour_of_day) }}</td>
+                <td>{{ h.ticket_count }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="2" class="text-body-secondary">No tickets recorded for this date.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
