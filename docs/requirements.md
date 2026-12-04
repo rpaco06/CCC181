@@ -1,8 +1,8 @@
-# VarsityQ requirements
+﻿# VarsityQ requirements
 
 **Setting:** MSU-IIT gym counter, during weekday PE classes and intramural hours
-**People who wait:** PE students and intramural athletes borrowing sports gear ([Marco](week3/personas.md))
-**People who serve:** Campus gym caretakers issuing and tracking sports gear ([Mang Bert](week3/personas.md))
+**People who wait:** PE students and intramural athletes borrowing sports gear ([Marco](week3/persona.md))
+**People who serve:** Campus gym caretakers issuing and tracking sports gear ([Mang Bert](week3/persona.md))
 
 **Problem statement:** A student borrowing sports gear between PE classes needs a way to join the line and see an accurate live wait count without crowding the gym counter, because dozens of students arriving at the top of the hour currently shout requests and pile IDs on the desk without knowing whether gear is still available.
 
@@ -19,14 +19,15 @@
 | FR-07 | A gym caretaker can mark a called ticket as issued. | Must | **Yes** | Built (Week 3) |
 | FR-08 | A gym caretaker can mark a called ticket as no-show. | Must | **Yes** | Built (Week 3) |
 | FR-09 | A student can leave the queue and cancel their ticket while its status is waiting. | Must | **Yes** | Built (Week 3) |
-| FR-10 ★ | A student with an active waiting or called ticket cannot submit a second ticket using the same Student ID. | Must | **Yes** | This week |
-| FR-11 | A gym caretaker can add a new sports gear category with its rack location and average issue time. | Must | **Yes** | This week |
-| FR-12 | A gym caretaker can edit an existing sports gear category's name, rack location, average issue time, and active status. | Must | **Yes** | This week |
-| FR-13 | A gym caretaker can delete a sports gear category that has no tickets attached to it. | Must | **Yes** | This week |
-| FR-14 ★ | A gym caretaker can filter the staff queue view by sports gear category. | Should | **Yes** | Built |
+| FR-10 ★ | A student with an active waiting or called ticket cannot submit a second ticket using the same Student ID. | Must | **Yes** | Built (Week 4) |
+| FR-11 | A gym caretaker can add a new sports gear category with its rack location and average issue time. | Must | **Yes** | Built (Week 4) |
+| FR-12 | A gym caretaker can edit an existing sports gear category's name, rack location, average issue time, and active status. | Must | **Yes** | Built (Week 4) |
+| FR-13 | A gym caretaker can delete a sports gear category that has no tickets attached to it. | Must | **Yes** | Built (Week 4) |
+| FR-14 ★ | A gym caretaker can filter the staff queue view by sports gear category. | Should | **Yes** | Built (Week 4) |
 | FR-15 ★ | A gym caretaker can record when issued sports gear is returned and collateral is released. | Should | **Yes** | Later |
 | FR-16 | A gym caretaker can log in with a password before accessing staff pages. | Should | **Yes** | Later |
-| FR-17 | A gym caretaker can view a daily summary of issued gear, no-shows, and early departures per gear category. | Could | **Yes** | Later |
+| FR-17 | A gym caretaker can view a daily summary of issued gear, no-shows, and early departures per gear category. | Could | **Yes** | Built (Week 6) |
+| FR-18 | External clients and automated tools can manage sports gear categories, inspect/advance the queue, and fetch daily summaries via a versioned `/api/v1` JSON REST API. | Should | **Yes** | Built (Week 6) |
 
 ## Non-functional requirements
 

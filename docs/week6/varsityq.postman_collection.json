@@ -1,0 +1,860 @@
+{
+  "info": {
+    "_postman_id": "8c7b6a21-6c5e-4e92-9f41-1e9c0f4d2026",
+    "name": "VarsityQ API v1",
+    "description": "End-to-end automated Postman test collection for VarsityQ (/api/v1). Includes success and failure requests with post-response assertions for every endpoint, and cleans up all test records at the end.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5001",
+      "type": "string"
+    },
+    {
+      "key": "gear_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ticket_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. List gear (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('returns gear array', () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.gear).to.be.an('array');",
+              "  pm.expect(body.gear.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear?active=true",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear"],
+          "query": [{ "key": "active", "value": "true" }]
+        }
+      }
+    },
+    {
+      "name": "02. List gear invalid filter (400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('returns JSON error envelope', () => {",
+              "  const err = pm.response.json().error;",
+              "  pm.expect(err.code).to.eql('BAD_REQUEST');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear?active=maybe",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear"],
+          "query": [{ "key": "active", "value": "maybe" }]
+        }
+      }
+    },
+    {
+      "name": "03. Create gear invalid payload (422 Unprocessable)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 422', () => pm.response.to.have.status(422));",
+              "pm.test('names invalid fields', () => {",
+              "  const details = pm.response.json().error.details;",
+              "  pm.expect(details).to.have.property('name');",
+              "  pm.expect(details).to.have.property('avg_minutes');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"\", \"rack\": \"Rack P\", \"avg_minutes\": 0}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear"]
+        }
+      }
+    },
+    {
+      "name": "04. Create gear (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 201', () => pm.response.to.have.status(201));",
+              "pm.test('has Location header', () => pm.response.to.have.header('Location'));",
+              "pm.test('saves gear_id', () => {",
+              "  const gear = pm.response.json().gear;",
+              "  pm.expect(gear.name).to.eql('Postman Test Frisbee');",
+              "  pm.collectionVariables.set('gear_id', gear.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Postman Test Frisbee\", \"rack\": \"Rack P\", \"avg_minutes\": 2, \"active\": true}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear"]
+        }
+      }
+    },
+    {
+      "name": "05. Create duplicate gear (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));",
+              "pm.test('returns CONFLICT error', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('CONFLICT');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Postman Test Frisbee\", \"rack\": \"Rack P\", \"avg_minutes\": 2}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear"]
+        }
+      }
+    },
+    {
+      "name": "06. Get single gear (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('includes waiting_count', () => {",
+              "  const gear = pm.response.json().gear;",
+              "  pm.expect(gear.waiting_count).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/{{gear_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "{{gear_id}}"]
+        }
+      }
+    },
+    {
+      "name": "07. Get missing gear (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('returns NOT_FOUND', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/999999",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "999999"]
+        }
+      }
+    },
+    {
+      "name": "08. Update gear (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('updates rack', () => {",
+              "  pm.expect(pm.response.json().gear.rack).to.eql('Rack P2');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rack\": \"Rack P2\"}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/{{gear_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "{{gear_id}}"]
+        }
+      }
+    },
+    {
+      "name": "09. Update gear invalid payload (422 Unprocessable)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 422', () => pm.response.to.have.status(422));",
+              "pm.test('flags avg_minutes', () => {",
+              "  pm.expect(pm.response.json().error.details).to.have.property('avg_minutes');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"avg_minutes\": -5}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/{{gear_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "{{gear_id}}"]
+        }
+      }
+    },
+    {
+      "name": "10. Create ticket non-JSON body (400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('returns BAD_REQUEST', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "text/plain" }],
+        "body": {
+          "mode": "raw",
+          "raw": "not json"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets"]
+        }
+      }
+    },
+    {
+      "name": "11. Create ticket invalid fields (422 Unprocessable)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 422', () => pm.response.to.have.status(422));",
+              "pm.test('names bad fields', () => {",
+              "  const details = pm.response.json().error.details;",
+              "  pm.expect(details).to.have.property('student_id');",
+              "  pm.expect(details).to.have.property('service_id');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Postman Student\", \"student_id\": \"bad-id\", \"service_id\": 999999, \"collateral_type_id\": 1}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets"]
+        }
+      }
+    },
+    {
+      "name": "12. Create ticket (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 201', () => pm.response.to.have.status(201));",
+              "pm.test('has Location header', () => pm.response.to.have.header('Location'));",
+              "pm.test('returns waiting ticket at position 1', () => {",
+              "  const t = pm.response.json().ticket;",
+              "  pm.expect(t.status).to.eql('waiting');",
+              "  pm.expect(t.position).to.eql(1);",
+              "  pm.collectionVariables.set('ticket_id', t.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Postman Student\", \"student_id\": \"9998-0001\", \"service_id\": {{gear_id}}, \"collateral_type_id\": 1, \"pe_class\": true}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets"]
+        }
+      }
+    },
+    {
+      "name": "13. Create duplicate active ticket (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));",
+              "pm.test('returns CONFLICT', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('CONFLICT');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Postman Student\", \"student_id\": \"9998-0001\", \"service_id\": {{gear_id}}, \"collateral_type_id\": 1}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets"]
+        }
+      }
+    },
+    {
+      "name": "14. List tickets paginated (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('returns paginated envelope', () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.items).to.be.an('array');",
+              "  pm.expect(body.total).to.eql(1);",
+              "  pm.expect(body.limit).to.eql(10);",
+              "  pm.expect(body.offset).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets?status=waiting&service_id={{gear_id}}&limit=10&offset=0",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets"],
+          "query": [
+            { "key": "status", "value": "waiting" },
+            { "key": "service_id", "value": "{{gear_id}}" },
+            { "key": "limit", "value": "10" },
+            { "key": "offset", "value": "0" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "15. List tickets unknown status (400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('returns BAD_REQUEST', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets?status=unknown",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets"],
+          "query": [{ "key": "status", "value": "unknown" }]
+        }
+      }
+    },
+    {
+      "name": "16. Get single ticket (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('returns position and in_line', () => {",
+              "  const t = pm.response.json().ticket;",
+              "  pm.expect(t.position).to.eql(1);",
+              "  pm.expect(t.in_line).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "17. Get missing ticket (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('returns NOT_FOUND', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/999999",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets", "999999"]
+        }
+      }
+    },
+    {
+      "name": "18. Call next for gear (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('ticket is now called', () => {",
+              "  const t = pm.response.json().ticket;",
+              "  pm.expect(t.id).to.eql(Number(pm.collectionVariables.get('ticket_id')));",
+              "  pm.expect(t.status).to.eql('called');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/{{gear_id}}/call-next",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "{{gear_id}}", "call-next"]
+        }
+      }
+    },
+    {
+      "name": "19. Call next when queue empty (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));",
+              "pm.test('returns CONFLICT', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('CONFLICT');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/{{gear_id}}/call-next",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "{{gear_id}}", "call-next"]
+        }
+      }
+    },
+    {
+      "name": "20. Patch ticket invalid status (422 Unprocessable)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 422', () => pm.response.to.have.status(422));",
+              "pm.test('flags status field', () => {",
+              "  pm.expect(pm.response.json().error.details).to.have.property('status');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\": \"invalid\"}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "21. Patch ticket to served (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('status changed to served', () => {",
+              "  pm.expect(pm.response.json().ticket.status).to.eql('served');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\": \"served\"}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "22. Patch served ticket back to waiting (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));",
+              "pm.test('returns CONFLICT', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('CONFLICT');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\": \"waiting\"}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "23. Daily staff report (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('contains report sections', () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).to.have.property('gear_summary');",
+              "  pm.expect(body).to.have.property('seven_day_summary');",
+              "  pm.expect(body).to.have.property('collateral_breakdown');",
+              "  pm.expect(body).to.have.property('peak_hours');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/reports/daily",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "reports", "daily"]
+        }
+      }
+    },
+    {
+      "name": "24. Daily staff report bad date (400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('returns BAD_REQUEST', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('BAD_REQUEST');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/reports/daily?date=bad-date",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "reports", "daily"],
+          "query": [{ "key": "date", "value": "bad-date" }]
+        }
+      }
+    },
+    {
+      "name": "25. Delete gear in use (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));",
+              "pm.test('returns CONFLICT', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('CONFLICT');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/{{gear_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "{{gear_id}}"]
+        }
+      }
+    },
+    {
+      "name": "26. Delete ticket (204 No Content)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "27. Delete ticket again (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('returns NOT_FOUND', () => {",
+              "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "28. Delete unused gear (204 No Content)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear/{{gear_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear", "{{gear_id}}"]
+        }
+      }
+    },
+    {
+      "name": "29. Wrong HTTP method on API route (405 Method Not Allowed)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 405', () => pm.response.to.have.status(405));",
+              "pm.test('returns JSON error envelope', () => {",
+              "  pm.expect(pm.response.json().error.status).to.eql(405);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/gear",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "gear"]
+        }
+      }
+    }
+  ]
+}

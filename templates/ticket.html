@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Ticket #{{ ticket.id }} · VarsityQ{% endblock %}
 
 {% block content %}
@@ -35,10 +35,11 @@
         </div>
 
         <div class="vq-position mb-3" id="ahead-text">
-          {% if ticket.status == "waiting" %}
-            {% if ahead == 0 %}You're next!
-            {% elif ahead == 1 %}1 person ahead of you
-            {% else %}{{ ahead }} people ahead of you{% endif %}
+          {% if ticket.status == "waiting" and position and in_line %}
+            Number {{ position }} of {{ in_line }} in line
+            {% if ahead == 0 %} — You're next!
+            {% elif ahead == 1 %} (1 person ahead of you)
+            {% else %} ({{ ahead }} people ahead of you){% endif %}
           {% elif ticket.status == "called" %}
             It's your turn. Go to the counter.
           {% elif ticket.status == "served" %}
@@ -83,7 +84,6 @@
   const aheadText = document.getElementById("ahead-text");
   const leaveForm = document.getElementById("leave-form");
 
-  // Label and Bootstrap classes for each status (same as the page the server builds).
   const BADGES = {
     "waiting": ["Waiting", "badge text-bg-light fs-6"],
     "called": ["Called", "badge text-bg-success fs-6"],
@@ -92,12 +92,12 @@
     "left": ["Left", "badge text-bg-secondary fs-6"],
   };
 
-  // The sentence under the status, same wording as the server.
-  function positionText(status, ahead) {
-    if (status === "waiting") {
-      if (ahead === 0) return "You're next!";
-      if (ahead === 1) return "1 person ahead of you";
-      return ahead + " people ahead of you";
+  function positionText(status, position, inLine, ahead) {
+    if (status === "waiting" && position && inLine) {
+      const base = `Number ${position} of ${inLine} in line`;
+      if (ahead === 0) return `${base} — You're next!`;
+      if (ahead === 1) return `${base} (1 person ahead of you)`;
+      return `${base} (${ahead} people ahead of you)`;
     }
     if (status === "called") return "It's your turn. Go to the counter.";
     if (status === "served") return "Your gear was issued. Enjoy your game!";
@@ -114,9 +114,8 @@
       const [label, classes] = BADGES[data.status];
       badge.textContent = label;
       badge.className = classes;
-      aheadText.textContent = positionText(data.status, data.ahead);
+      aheadText.textContent = positionText(data.status, data.position, data.in_line, data.ahead);
 
-      // Only a waiting borrower can leave, and a finished ticket needs no more checks.
       if (data.status !== "waiting" && leaveForm) leaveForm.remove();
       if (["served", "no-show", "left"].includes(data.status)) clearInterval(timer);
     } catch (err) {

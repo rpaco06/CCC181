@@ -14,3 +14,7 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local Postman workspace cache
+.postman/
+postman/

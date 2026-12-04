@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Staff · VarsityQ{% endblock %}
 
 {% macro keep_filter() %}
@@ -11,7 +11,10 @@
     <h1 class="vq-title mb-1">Active borrowers queue</h1>
     <p class="vq-sub mb-0">Call the next borrower and mark gear issued.</p>
   </div>
-  <a href="{{ url_for('services_list') }}" class="btn btn-outline-dark">Manage gear</a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('staff_report') }}" class="btn btn-outline-dark">Daily report</a>
+    <a href="{{ url_for('services_list') }}" class="btn btn-outline-dark">Manage gear</a>
+  </div>
 </div>
 <hr class="vq-rule">
 
@@ -60,42 +63,48 @@
       <tbody>
         {% for t in queue %}
           <tr class="{% if t.pe_class %}vq-pe{% endif %}">
-            <th scope="row">{{ t.id }}</th>
-            <td>{{ t.user.name }}</td>
-            <td class="font-monospace">{{ t.user.student_id }}</td>
-            <td>{{ t.service.name }}<br><span class="vq-rack">{{ t.service.rack }}</span></td>
-            <td>{{ t.collateral_type.name }}</td>
+            <th scope="row">{{ t.ticket_id }}</th>
+            <td>{{ t.student_name }}</td>
+            <td class="font-monospace">{{ t.student_id }}</td>
+            <td>{{ t.gear_name }}<br><span class="vq-rack">{{ t.rack }}</span></td>
+            <td>{{ t.collateral_name }}</td>
             <td>
               {% if t.pe_class %}<span class="badge text-bg-dark">PE class</span>
               {% else %}<span class="text-body-secondary">No</span>{% endif %}
             </td>
             <td>{{ t.created_at|local }}</td>
             <td>
-              {% if t.status == "called" %}<span class="badge text-bg-success">Called</span>
-              {% else %}<span class="badge text-bg-light border border-dark">Waiting</span>{% endif %}
+              {% if t.status == "called" %}
+                <span class="badge text-bg-success">Called</span>
+              {% else %}
+                <span class="badge text-bg-light border border-dark">Waiting</span>
+                {% if t.waiting_long %}
+                  <span class="badge text-bg-warning text-dark ms-1">Waiting long</span>
+                {% endif %}
+              {% endif %}
             </td>
             <td>
               {% if t.status == "called" %}
                 <div class="d-flex gap-2">
-                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.id, action='serve') }}">
+                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.ticket_id, action='serve') }}">
                     {{ keep_filter() }}
                     <button type="submit" class="btn btn-dark btn-sm"
-                            aria-label="Mark ticket {{ t.id }} as issued">Issued</button>
+                            aria-label="Mark ticket {{ t.ticket_id }} as issued">Issued</button>
                   </form>
-                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.id, action='no-show') }}">
+                  <form method="post" action="{{ url_for('staff_action', ticket_id=t.ticket_id, action='no-show') }}">
                     {{ keep_filter() }}
                     <button type="submit" class="btn btn-outline-dark btn-sm"
-                            aria-label="Mark ticket {{ t.id }} as no-show">No-show</button>
+                            aria-label="Mark ticket {{ t.ticket_id }} as no-show">No-show</button>
                   </form>
                 </div>
               {% else %}
                 <span class="text-body-secondary">Not called yet</span>
               {% endif %}
-              <form method="post" action="{{ url_for('delete_ticket', ticket_id=t.id) }}"
-                    data-confirm="Delete ticket {{ t.id }}? This cannot be undone." class="mt-2">
+              <form method="post" action="{{ url_for('delete_ticket', ticket_id=t.ticket_id) }}"
+                    data-confirm="Delete ticket {{ t.ticket_id }}? This cannot be undone." class="mt-2">
                 {{ keep_filter() }}
                 <button type="submit" class="btn btn-outline-danger btn-sm"
-                        aria-label="Delete ticket {{ t.id }}">Delete</button>
+                        aria-label="Delete ticket {{ t.ticket_id }}">Delete</button>
               </form>
             </td>
           </tr>
