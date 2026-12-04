@@ -11,7 +11,7 @@
 - **GitHub Handle:** `rpaco06`
 - **Issue:** `#5` — *Week 6: queries, reports and REST API*
 - **Branch:** `feature/week6-api`
-- **Pull Request:** *(Paste PR link here before final commit/merge)*
+- **Pull Request:** [PR #6](https://github.com/rpaco06/CCC181/pull/6)
 
 ---
 
