@@ -1,8 +1,8 @@
 ﻿# VarsityQ requirements
 
 **Setting:** MSU-IIT gym counter, during weekday PE classes and intramural hours
-**People who wait:** PE students and intramural athletes borrowing sports gear ([Marco](week3/personas.md))
-**People who serve:** Campus gym caretakers issuing and tracking sports gear ([Mang Bert](week3/personas.md))
+**People who wait:** PE students and intramural athletes borrowing sports gear ([Marco](week3/persona.md))
+**People who serve:** Campus gym caretakers issuing and tracking sports gear ([Mang Bert](week3/persona.md))
 
 **Problem statement:** A student borrowing sports gear between PE classes needs a way to join the line and see an accurate live wait count without crowding the gym counter, because dozens of students arriving at the top of the hour currently shout requests and pile IDs on the desk without knowing whether gear is still available.
 
@@ -26,8 +26,8 @@
 | FR-14 ★ | A gym caretaker can filter the staff queue view by sports gear category. | Should | **Yes** | Built (Week 4) |
 | FR-15 ★ | A gym caretaker can record when issued sports gear is returned and collateral is released. | Should | **Yes** | Later |
 | FR-16 | A gym caretaker can log in with a password before accessing staff pages. | Should | **Yes** | Later |
-| FR-17 | A gym caretaker can view a daily summary of issued gear, no-shows, and early departures per gear category. | Could | **Yes** | This week |
-| FR-18 | External clients and automated tools can manage sports gear categories, inspect/advance the queue, and fetch daily summaries via a versioned `/api/v1` JSON REST API. | Should | **Yes** | This week |
+| FR-17 | A gym caretaker can view a daily summary of issued gear, no-shows, and early departures per gear category. | Could | **Yes** | Built (Week 6) |
+| FR-18 | External clients and automated tools can manage sports gear categories, inspect/advance the queue, and fetch daily summaries via a versioned `/api/v1` JSON REST API. | Should | **Yes** | Built (Week 6) |
 
 ## Non-functional requirements
 
